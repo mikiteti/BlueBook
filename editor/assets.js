@@ -1,6 +1,4 @@
 import Environment from "../environment.js";
-// import preamble from "./preamble.js";
-import preamble from "./preamble2.js";
 
 const nodeSizes = {
     leaf: { min: 16, initial: 32, max: 64 },
@@ -27,9 +25,8 @@ const checkTreeStructure = (doc) => {
     if (errorCounter === 0) console.log("%c Nothing to see here, everything is conducting themselves", "color: green; font-weight: bold");
 }
 
-const checkSpeed = () => {
+const checkSpeed = (N = 100000) => {
     let abc = "ABCDEFGHIJKLMNOPQRSTUVWXYZáéíóöőúüűzabcdefghijklmnopqrstuvwxyzÁÉÍÓÖŐÚÜŰ 1234567890!@#$%^&*()-=_+[]\\{}|;':.".split("").concat(Array(10).fill("\n"));
-    const N = 100000;
     console.time();
     for (let i = 0; i < N; i++) {
         window.doc.change.insert(abc[Math.floor(Math.random() * abc.length)], Math.floor(Math.random() * window.doc.chars));
@@ -392,110 +389,110 @@ const hashURL = (url) => {
     return hash % 100000000;
 }
 
-const exportToLaTeX = async (editor = window.editor) => {
-    let content = ["\n\\documentclass{article}", preamble];
-    let title = window.state.files.find(e => e.id == editor.fileId)?.name || editor.fileId;
-    if (title) content.push(`\\title{${title}}`);
-    let author = window.state.user?.name;
-    if (author) content.push(`\\author{${author}}`);
-    let date = new Intl.DateTimeFormat(undefined, {
-        year: "numeric",
-        month: "short",
-        day: "2-digit"
-    }).format(new Date());
-    content.push(
-        `\\date{${date}}`,
-        `\\begin{document}`,
-        `\\maketitle`
-    );
-
-    for (let i = 0; i < editor.doc.lines; i++) {
-        let line = editor.doc.line(i), text = line.text;
-        if (text.length == 0) continue;
-        let prevLine = i - 1 >= 0 ? editor.doc.line(i - 1) : undefined, nextLine = i + 1 < editor.doc.lines ? editor.doc.line(i + 1) : undefined;
-        let insertLineBefore, insertLineAfter, insertLineBreakAfter = true;
-
-        let offset = 0;
-        if (["•", "–", "∘"].includes(text.charAt(0))) {
-            let firstChar = text.charAt(0);
-            text = "\\item " + text.slice(2);
-            // insertLineBreakAfter = false;
-            offset = 4;
-            if (!prevLine || prevLine.text.charAt(0) != firstChar) insertLineBefore = `\\begin{itemize}[label=${firstChar}]`;
-            if (!nextLine || nextLine.text.charAt(0) != firstChar) insertLineAfter = `\\end{itemize}`;
-        }
-
-        let decos = line.decos;
-        let markSigns = {
-            math: ["\\(", "\\)"],
-            italic: ["\\textit{", "}"],
-            bold: ["\\textbf{", "}"],
-            underline: ["\\underline{", "}"],
-        }
-        let marks = line.marks.sort((a, b) => a.from.index - b.from.index).map(e => [e.start.column, e.end.column, e.role]);
-        for (let mark of marks) {
-            if (markSigns[mark[2]] == undefined) continue;
-            if (mark[0] == mark[1]) continue;
-            text = text.slice(0, mark[0] + offset)
-                + markSigns[mark[2]][0]
-                + text.slice(mark[0] + offset, mark[1] + offset)
-                + markSigns[mark[2]][1]
-                + text.slice(mark[1] + offset);
-            offset += markSigns[mark[2]][0].length + markSigns[mark[2]][1].length;
-        }
-
-        let decoNames = { "underline": ["\\underline{", "}"], "bold": ["\\textbf{", "}"], "italic": ["\\textit{", "}"] };
-        for (let deco in decoNames) if (line.decos.has(deco)) text = decoNames[deco].join(text);
-
-        if (decos.has("math") && text.trim() !== "") text = "\\[" + text + "\\]";
-        let headingNames = ["section", "subsection", "subsubsection", "paragraph", "subparagraph"];
-
-        for (let j = 1; j < 5; j++) if (line.decos.has(`h${j}`)) {
-            text = `\\${headingNames[j - 1]}{` + text + "}";
-            break;
-        }
-
-        if (decos.has("link")) {
-            let url0 = getUrl(line.text.trim());
-            // let url = encodeURIComponent(url0.href);
-            let url = url0.href;
-            for (let char of "%_&#{}") url = url.replaceAll(char, `\\${char}`);
-            let isSvg = window.location.hostname == url0.hostname;
-            let name = isSvg ? `${url0.attachmentUrl}.svg` : `asset${hashURL(url)}.${url0.pathname.split(".").at(-1)}`;
-            // let name = isSvg ? `${url0.attachmentUrl}.svg` : `asset.${url0.pathname.split(".").at(-1)}`;
-            let download = `\\immediate\\write18{curl -o ${name} ${url}}`;
-            let link = `\\noindent\\hfill
-${isSvg ? `\\includesvg[width=0.6\\textwidth]{${name}}` : `\\includegraphics[width=0.6\\textwidth]{${name}}`}
-\\hfill\\mbox{}`;
-            // ${isSvg ? `\\includesvg[width=0.6\\textwidth]{${name}}` : `\\includegraphics[width=0.6\\textwidth]{${name}}`}
-            text = download + "\n" + link;
-        }
-
-        for (let j = 0; j < line.tabs.full || 0; j++) text = "\\indent " + text;
-        if (insertLineBefore) text = insertLineBefore + "\n" + text;
-        if (insertLineAfter) text = text + "\n" + insertLineAfter;
-        if (insertLineBreakAfter) text += "\n";
-
-        content.push(text);
-    }
-
-    content.push("\\end{document}");
-
-    content = content.join("\n");
-    content = content.replaceAll("⇒", " $\\implies$ ");
-    content = content.replaceAll("→", " $\\rightarrow$ ");
-    content = content.replaceAll("⇐", " $\\Leftarrow$ ");
-    content = content.replaceAll("←", " $\\leftarrow$ ");
-    content = content.replaceAll("⇔", " $\\Longleftrightarrow$ ");
-    content = content.replaceAll("↔", " $\\longleftrightarrow$ ");
-    content = content.replaceAll("↦", " $\\mapsto$ ");
-    content = content.replaceAll("↤", " $\\mapsfrom$ ");
-
-    console.log(content);
-    navigator.clipboard.writeText(content);
-    return content;
-}
-window.exportToLaTeX = exportToLaTeX;
+// const exportToLaTeX = async (editor = window.editor) => {
+//     let content = ["\n\\documentclass{article}", preamble];
+//     let title = window.state.files.find(e => e.id == editor.fileId)?.name || editor.fileId;
+//     if (title) content.push(`\\title{${title}}`);
+//     let author = window.state.user?.name;
+//     if (author) content.push(`\\author{${author}}`);
+//     let date = new Intl.DateTimeFormat(undefined, {
+//         year: "numeric",
+//         month: "short",
+//         day: "2-digit"
+//     }).format(new Date());
+//     content.push(
+//         `\\date{${date}}`,
+//         `\\begin{document}`,
+//         `\\maketitle`
+//     );
+//
+//     for (let i = 0; i < editor.doc.lines; i++) {
+//         let line = editor.doc.line(i), text = line.text;
+//         if (text.length == 0) continue;
+//         let prevLine = i - 1 >= 0 ? editor.doc.line(i - 1) : undefined, nextLine = i + 1 < editor.doc.lines ? editor.doc.line(i + 1) : undefined;
+//         let insertLineBefore, insertLineAfter, insertLineBreakAfter = true;
+//
+//         let offset = 0;
+//         if (["•", "–", "∘"].includes(text.charAt(0))) {
+//             let firstChar = text.charAt(0);
+//             text = "\\item " + text.slice(2);
+//             // insertLineBreakAfter = false;
+//             offset = 4;
+//             if (!prevLine || prevLine.text.charAt(0) != firstChar) insertLineBefore = `\\begin{itemize}[label=${firstChar}]`;
+//             if (!nextLine || nextLine.text.charAt(0) != firstChar) insertLineAfter = `\\end{itemize}`;
+//         }
+//
+//         let decos = line.decos;
+//         let markSigns = {
+//             math: ["\\(", "\\)"],
+//             italic: ["\\textit{", "}"],
+//             bold: ["\\textbf{", "}"],
+//             underline: ["\\underline{", "}"],
+//         }
+//         let marks = line.marks.sort((a, b) => a.from.index - b.from.index).map(e => [e.start.column, e.end.column, e.role]);
+//         for (let mark of marks) {
+//             if (markSigns[mark[2]] == undefined) continue;
+//             if (mark[0] == mark[1]) continue;
+//             text = text.slice(0, mark[0] + offset)
+//                 + markSigns[mark[2]][0]
+//                 + text.slice(mark[0] + offset, mark[1] + offset)
+//                 + markSigns[mark[2]][1]
+//                 + text.slice(mark[1] + offset);
+//             offset += markSigns[mark[2]][0].length + markSigns[mark[2]][1].length;
+//         }
+//
+//         let decoNames = { "underline": ["\\underline{", "}"], "bold": ["\\textbf{", "}"], "italic": ["\\textit{", "}"] };
+//         for (let deco in decoNames) if (line.decos.has(deco)) text = decoNames[deco].join(text);
+//
+//         if (decos.has("math") && text.trim() !== "") text = "\\[" + text + "\\]";
+//         let headingNames = ["section", "subsection", "subsubsection", "paragraph", "subparagraph"];
+//
+//         for (let j = 1; j < 5; j++) if (line.decos.has(`h${j}`)) {
+//             text = `\\${headingNames[j - 1]}{` + text + "}";
+//             break;
+//         }
+//
+//         if (decos.has("link")) {
+//             let url0 = getUrl(line.text.trim());
+//             // let url = encodeURIComponent(url0.href);
+//             let url = url0.href;
+//             for (let char of "%_&#{}") url = url.replaceAll(char, `\\${char}`);
+//             let isSvg = window.location.hostname == url0.hostname;
+//             let name = isSvg ? `${url0.attachmentUrl}.svg` : `asset${hashURL(url)}.${url0.pathname.split(".").at(-1)}`;
+//             // let name = isSvg ? `${url0.attachmentUrl}.svg` : `asset.${url0.pathname.split(".").at(-1)}`;
+//             let download = `\\immediate\\write18{curl -o ${name} ${url}}`;
+//             let link = `\\noindent\\hfill
+// ${isSvg ? `\\includesvg[width=0.6\\textwidth]{${name}}` : `\\includegraphics[width=0.6\\textwidth]{${name}}`}
+// \\hfill\\mbox{}`;
+//             // ${isSvg ? `\\includesvg[width=0.6\\textwidth]{${name}}` : `\\includegraphics[width=0.6\\textwidth]{${name}}`}
+//             text = download + "\n" + link;
+//         }
+//
+//         for (let j = 0; j < line.tabs.full || 0; j++) text = "\\indent " + text;
+//         if (insertLineBefore) text = insertLineBefore + "\n" + text;
+//         if (insertLineAfter) text = text + "\n" + insertLineAfter;
+//         if (insertLineBreakAfter) text += "\n";
+//
+//         content.push(text);
+//     }
+//
+//     content.push("\\end{document}");
+//
+//     content = content.join("\n");
+//     content = content.replaceAll("⇒", " $\\implies$ ");
+//     content = content.replaceAll("→", " $\\rightarrow$ ");
+//     content = content.replaceAll("⇐", " $\\Leftarrow$ ");
+//     content = content.replaceAll("←", " $\\leftarrow$ ");
+//     content = content.replaceAll("⇔", " $\\Longleftrightarrow$ ");
+//     content = content.replaceAll("↔", " $\\longleftrightarrow$ ");
+//     content = content.replaceAll("↦", " $\\mapsto$ ");
+//     content = content.replaceAll("↤", " $\\mapsfrom$ ");
+//
+//     console.log(content);
+//     navigator.clipboard.writeText(content);
+//     return content;
+// }
+// window.exportToLaTeX = exportToLaTeX;
 
 const exportToMD = async (editor = window.editor, {
     title = window.state.files.find(e => e.id == editor.fileId)?.name.split("/").at(-1) || editor.fileId,
@@ -810,7 +807,7 @@ export {
     snapshotCarets,
     parseHotkey,
     exportToHTML,
-    exportToLaTeX,
+    // exportToLaTeX,
     fuzzyFind,
     exportToPdf
 };
