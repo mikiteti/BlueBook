@@ -750,7 +750,7 @@ let exportToPdf = async (editor = window.editor, options = {}) => {
     let markdown = await exportToMD(editor, options);
     markdown = markdown
         .replaceAll(Environment.url, "http://bluebook:3000/")
-        .replaceAll("&", "\\&");
+    // .replaceAll("&", "\\&");
 
     const convertUnitToSIUnitxCompatible = unit =>
         unit
