@@ -83,8 +83,8 @@ class Render {
         let notInDOMBefore = !line.element?.isConnected;
 
         const placeWidgets = () => {
-            if (lineElement.imgWrapper) lineElement.after(lineElement.imgWrapper);
-            if (lineElement.DM) lineElement.after(lineElement.DM);
+            if (lineElement.imgWrapper) lineElement.prepend(lineElement.imgWrapper);
+            if (lineElement.DM) lineElement.appendChild(lineElement.DM);
         }
 
         let lineElement = line.element || this.createLineElement(line);
@@ -94,21 +94,6 @@ class Render {
             previousLine = previousLine.previousSibling;
         }
         if (previousLine) {
-            let DM = previousLine.element.DM, imgWrapper = previousLine.element.imgWrapper;
-            if (!document.contains(DM)) DM = undefined;
-            if (!document.contains(imgWrapper)) imgWrapper = undefined;
-
-            if (DM && (imgWrapper == undefined || imgWrapper.compareDocumentPosition(DM) == Node.DOCUMENT_POSITION_FOLLOWING)) {
-                DM.after(lineElement);
-                placeWidgets();
-                return notInDOMBefore;
-            }
-            if (imgWrapper) {
-                imgWrapper.after(lineElement);
-                placeWidgets();
-                return notInDOMBefore;
-            }
-
             previousLine.element.after(lineElement);
             placeWidgets();
             return notInDOMBefore;
@@ -170,7 +155,10 @@ class Render {
         this.viewport = { from: firstLine.number, to: i - 1 };
         // console.log("rendered all", this.viewport);
 
-        requestAnimationFrame(() => this.renderInfo());
+        requestAnimationFrame(() => {
+
+            this.renderInfo();
+        });
 
         // promises.forEach(p => {
         //     p.then(() => {
@@ -231,7 +219,7 @@ class Render {
             DM.classList.add("DM");
             DM.source = line.text;
             DM.onscroll = () => { window.state.touchStart = undefined; };
-            line.element.after(DM);
+            line.element.appendChild(DM);
 
             return window.MathJax._.mathjax.mathjax.handleRetriesFor(async () => { // fantastic! the right solution.
                 DM.replaceChildren(window.MathJax.tex2svg(line.text, { display: true }));
@@ -301,7 +289,7 @@ class Render {
             img.element.element = line.element;
 
             wrapper.setAttribute("url", img.external ? undefined : img.url.attachmentUrl);
-            line.element.after(wrapper);
+            line.element.prepend(wrapper);
 
             return new Promise(res => {
                 img.element.addEventListener("load", res);

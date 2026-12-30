@@ -1,5 +1,6 @@
 import { Position, Range } from "../doc/classes.js";
 import Settings from "../../state/settings.js";
+import { treeWalkerIgnore } from "../assets.js";
 
 class SingleCaret {
     constructor(editor, position = 0, { element = this.createElement(editor), autoRender = true } = {}) {
@@ -70,7 +71,7 @@ class SingleCaret {
 
         while (walker.nextNode()) {
             let textNode = walker.currentNode;
-            if (textNode.parentNode.matches("mjx-container *, .IM, .IM *, .REF")) continue;
+            if (textNode.parentNode.matches(treeWalkerIgnore)) continue;
             let text = textNode.nodeValue;
 
             let innerColumn = index - line.from - column;
