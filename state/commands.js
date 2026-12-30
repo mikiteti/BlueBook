@@ -1,5 +1,4 @@
 import { exportToMD, exportToPdf } from "../editor/assets.js";
-import Preamble from "../assets/preamble.js";
 import Environment from "../environment.js";
 import AttachmentEditor from "./editAttachments.js";
 
