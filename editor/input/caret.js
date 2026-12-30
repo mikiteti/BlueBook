@@ -70,7 +70,7 @@ class SingleCaret {
 
         while (walker.nextNode()) {
             let textNode = walker.currentNode;
-            if (textNode.parentNode.matches("mjx-container *, .IM, .IM *")) continue;
+            if (textNode.parentNode.matches("mjx-container *, .IM, .IM *, .REF")) continue;
             let text = textNode.nodeValue;
 
             let innerColumn = index - line.from - column;

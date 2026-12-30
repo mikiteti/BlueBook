@@ -1,4 +1,5 @@
 import { exportToMD, exportToPdf } from "../editor/assets.js";
+import Preamble from "../assets/preamble.js";
 import Environment from "../environment.js";
 import AttachmentEditor from "./editAttachments.js";
 
@@ -242,9 +243,15 @@ const newCommands = (state) => {
                     { name: "Title", value: window.state.files.find(e => e.id == vars.editor.fileId)?.name.split("/").at(-1) || vars.editor.fileId },
                     { name: "Author", value: window.state.user?.name },
                     { name: "Date", value: new Intl.DateTimeFormat(undefined, { year: "numeric", month: "short", day: "2-digit" }).format(new Date()) },
+                    {
+                        name: "Preamble", element: "select", options: [
+                            ".default/preamble",
+                            ...window.state.files.filter(e => !e.deleted && e.name.startsWith(".config/preambles/")).map(e => e.name)
+                        ]
+                    },
                 ]);
                 if (prompt == -1) return;
-                let [title, author, date] = prompt;
+                let [title, author, date, preamble] = prompt;
                 vars.UI.alert("Compiling", "This may take a while");
 
                 let from = vars.editor.input.caret.carets[0].position.line,
@@ -252,7 +259,13 @@ const newCommands = (state) => {
                 if (from > to) [from, to] = [to, from];
                 to++;
 
-                let text = await exportToPdf(vars.editor, { title, author, date, from, to });
+                if (preamble !== ".default/preamble") {
+                    preamble = window.state.files.find(e => e.name === preamble);
+                    preamble = await window.state.getFile({ id: preamble.id });
+                    preamble = preamble.content.map(e => e.text).join("\n");
+                } else preamble = undefined;
+
+                let text = await exportToPdf(vars.editor, { title, author, date, from, to, preamble });
                 if (!text) {
                     vars.UI.alert("Error", "Something went wrong with the export");
                     return;

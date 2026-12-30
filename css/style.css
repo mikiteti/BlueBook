@@ -342,12 +342,24 @@ html.relNumbers .textarea p.math::before {
     font-size: calc(var(--font-size) * var(--math-font-size));
 }
 
-.link {
+.hidden.link>.content .linkWrapper {
+    display: none;
+}
+
+.line.link {
+    width: min(max(80%, 400px), 100%);
+    margin: 1rem auto 0.4rem auto;
+    font-size: 0.9em;
+    line-height: unset;
+}
+
+.line.link .linkWrapper {
     color: var(--color-link) !important;
-    font-size: calc(var(--font-size) * var(--link-font-size));
 }
 
 p .link {
+    color: var(--color-link) !important;
+    font-size: calc(var(--font-size) * var(--link-font-size));
     text-decoration: underline;
     pointer-events: initial;
     cursor: pointer;
@@ -361,7 +373,7 @@ p .link:active,
 .imgWrapper {
     text-align: center;
     position: relative;
-    padding: 1rem 0;
+    padding-bottom: 1rem;
     /* margin makes viewport jump */
 }
 
@@ -491,6 +503,12 @@ p .link:active,
     text-transform: uppercase;
 }
 
+.REF {
+    color: var(--color-link) !important;
+    pointer-events: initial !important;
+    cursor: pointer;
+}
+
 .selectionWrapper {
     position: absolute;
     top: 0;
@@ -503,7 +521,7 @@ p .link:active,
     pointer-events: none;
 }
 
-.hidden {
+.hidden.math {
     height: 0;
     transform: scaleY(0);
 }
@@ -562,7 +580,8 @@ p .link:active,
     padding: 2px;
 }
 
-.wrapper:not(.editingSource) .math {
+.wrapper:not(.editingSource) .math,
+.wrapper:not(.editingSource) .ref {
     display: none !important;
 
     /* Even if text is rendered with absolute positioning and 0 opacity, when */
@@ -610,6 +629,14 @@ p .link:active,
     font-weight: inherit !important;
     color: var(--color-math) !important;
     text-decoration: none;
+}
+
+.wrapper.wrapper.editingSource .REF {
+    display: none;
+}
+
+.wrapper.editingSource .ref {
+    color: var(--color-link) !important;
 }
 
 #modalBg {
@@ -789,7 +816,8 @@ p .link:active,
     align-content: center;
 }
 
-.prompt input {
+.prompt input,
+.prompt select {
     grid-column: 2;
     background: transparent;
     outline: none;

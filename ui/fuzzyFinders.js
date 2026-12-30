@@ -94,9 +94,9 @@ const initFuzzyFinders = state => {
         state,
         placeholder: "Search for stuff in this folder",
         getEntries: function() {
-            if (state.files == undefined) return [];
+            // if (state.files == undefined) return []; // systemfiles are always present
             let pwd = state.pwd || "";
-            let filesInPwd = state.files.filter(e => !e.misc?.deleted && e.name.startsWith(pwd));
+            let filesInPwd = state.files.concat(state.systemFiles).filter(e => !e.misc?.deleted && e.name.startsWith(pwd));
             let folders = [...new Set(
                 filesInPwd
                     .concat(state.emptyFolders.filter(e => !e.deleted))
@@ -123,7 +123,7 @@ const initFuzzyFinders = state => {
                 </div>`;
             }
 
-            let file = window.state.files.find(f => f.id == e.id);
+            let file = window.state.files.concat(window.state.systemFiles).find(f => f.id == e.id);
             let info = [];
             if (file.misc?.created) info.push(new Date(file.misc.created).toLocaleString());
             if (file.misc?.size) info.push(`L${file.misc.size.l} W${file.misc.size.w} C${file.misc.size.c}`);

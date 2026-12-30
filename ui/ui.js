@@ -53,6 +53,13 @@ class UI {
                 return;
             }
 
+            if (e.target.matches(".textarea p .REF")) {
+                let line = this.state.editor.doc.Lines.find(line => line.label == e.target.source);
+                if (line == undefined) return;
+                this.state.editor.input.caret.updateCarets([line.from + Math.min(line.text.length, line.text.trim("").split(" ")[0].length + 1)]);
+                return
+            }
+
             if (e.target.matches(".imgWrapper .editButton")) {
                 let wrapper = e.target.parentElement;
 
@@ -93,6 +100,25 @@ class UI {
             if (this.state.editor == undefined) return;
             if (!this.state.editor.interactive) return;
             if (this.focus?.isEditor && !this.focus?.classList?.has("prompt")) document.getElementById("focus").focus();
+        });
+
+        document.addEventListener("contextmenu", e => {
+            if (e.target.matches(".textarea img, .textarea iframe, .textarea .DM")) {
+                e.preventDefault();
+                let el = e.target;
+                // while (!el.matches("img, iframe, .DM")) el = el.parentElement;
+                let line = el.Line, label = line.label;
+                this.state.registers[""].copy(undefined, undefined, {
+                    text: label,
+                    marks: [[{ from: 0, to: label.length, role: "ref" }]],
+                });
+                this.state.clipboard.copy(undefined, undefined, {
+                    text: label,
+                    marks: [[{ from: 0, to: label.length, role: "ref" }]],
+                });
+
+                this.alert("Copied", "The reference to the line is now on your clipboard");
+            }
         });
 
         window.addEventListener("resize", _ => {
@@ -255,10 +281,18 @@ class UI {
         element.classList.add("prompt");
         let innerHTML = `<div class="title">${title}</div><div class="description">${description}</div><div class="grid">`;
         console.log(fields);
-        for (let field of fields) innerHTML += `
-            <label for="${field.name}">${field.name}</label>
-            <input type="${field.type || "text"}" id="${field.name}" name="${field.name}" placeholder="${field.placeholder || ""}" value="${field.value || ""}">
-        `;
+        for (let field of fields) switch (field.element || "input") {
+            case "input":
+                innerHTML += `<label for="${field.name}">${field.name}</label>
+                    <input type="${field.type || "text"}" id="${field.name}" name="${field.name}" placeholder="${field.placeholder || ""}" value="${field.value || ""}">`;
+                break;
+            case "select":
+                innerHTML += `<label for="${field.name}">${field.name}</label>
+                <select>
+                    ${field.options.map(e => `<option value=${e}>${e}</option>`).join("\n")}
+                </select>`
+                break;
+        }
         innerHTML += "</div>";
         element.innerHTML = innerHTML;
         let submit = document.createElement("div");
@@ -279,10 +313,15 @@ class UI {
         element.querySelector("input").focus();
         this.focus = element;
 
+        let canBeSubmitted = false;
+        setTimeout(() => { canBeSubmitted = true }, 500);
+
         let promise = new Promise((res) => {
             element.onClose = () => { res(-1) };
             submit.addEventListener("click", _ => {
-                let inputElements = element.querySelectorAll("input");
+                if (!canBeSubmitted) return;
+
+                let inputElements = element.querySelectorAll("input, select");
                 let inputs = [];
                 for (let e of inputElements) inputs.push(e.value);
                 element.animate([

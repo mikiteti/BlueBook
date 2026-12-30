@@ -1,5 +1,5 @@
 import newChange from "./changes.js";
-import { nodeSizes, snapshotCarets } from "../assets.js";
+import { generateUniqueLabel, nodeSizes, snapshotCarets } from "../assets.js";
 import { measureHeight } from "../assets.js";
 import newHistory from "./history.js";
 
@@ -355,7 +355,7 @@ class Doc extends Node {
 export { Doc }
 
 class Line {
-    constructor({ editor, parent, text = "", tabs = { full: 0 }, decos = [], marks = [] } = {}) {
+    constructor({ editor, parent, text = "", tabs = { full: 0 }, decos = [], marks = [], label } = {}) {
         this.isLine = true;
         this.editor = editor;
         this.text = text;
@@ -364,6 +364,8 @@ class Line {
         this.decos = new Set(decos);
         this.marks = marks; // for now, while doc is not ready
         this.lines = 1;
+        this.isLabelled = label != undefined;
+        this._label = label;
 
         this.unrenderedChanges = new Set(["text", "tabs", "deco", "marks"]);
         this.positions = [];
@@ -618,6 +620,23 @@ class Line {
     get nextSibling() {
         return nextSibling(this);
     }
+
+    get label() {
+        if (!this.isLabelled) {
+            this._label = generateUniqueLabel();
+            this.isLabelled = true;
+            this.unrenderedChanges.add("text");
+            this.editor.render.renderLine(this);
+            this.editor.input.caret.placeAllAt();
+        }
+        return this._label;
+    }
+
+    get labelType() {
+        if (!this.isLabelled) return;
+        if (this.decos.has("link")) return "fig";
+        if (this.decos.has("math")) return "eq";
+    }
 }
 
 defineSmartProperties(Line, {
@@ -805,7 +824,7 @@ class Mark extends Range {
         super(
             editor,
             new Position(from, editor.doc, { stickLeftOnInsert: (stickLeft != undefined) ? stickLeft[0] : true }),
-            new Position(to, editor.doc, { stickLeftOnInsert: (stickLeft != undefined) ? stickLeft[0] : false }),
+            new Position(to, editor.doc, { stickLeftOnInsert: (stickLeft != undefined) ? stickLeft[1] : false }),
             { role },
         )
         this.isMark = true;

@@ -289,9 +289,16 @@ class Change {
 
         let changedLines = [firstLine, ...Lines]
         if (preserveDM && string === "\n" && firstLine.decos.has("math")) changedLines[1].addDeco("math", { addToHistory });
-        if (shiftLineDecosToLastLine) for (let deco of firstLine.decos) {
-            firstLine.removeDeco(deco);
-            Lines.at(-1).addDeco(deco);
+        if (shiftLineDecosToLastLine) {
+            Lines.at(-1).isLabelled = true; // TOTALLY ILLEGAL BTW
+            Lines.at(-1)._label = firstLine._label;
+            firstLine.isLabelled = false;
+            firstLine._label = undefined;
+
+            for (let deco of firstLine.decos) {
+                firstLine.removeDeco(deco);
+                Lines.at(-1).addDeco(deco);
+            }
         }
         if (!noCallback) this.runCallbacks({ changedLines });
         else this.completeCallbackList({ changedLines });

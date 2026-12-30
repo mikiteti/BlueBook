@@ -5,6 +5,15 @@ const nodeSizes = {
     node: { min: 16, initial: 32, max: 64 },
 };
 
+const generateUniqueLabel = (length = 10) => {
+    const abc = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+
+    let label = "";
+    for (let i = 0; i < length; i++) label = label + abc[Math.floor(Math.random() * abc.length)];
+
+    return label;
+};
+
 const checkTreeStructure = (doc) => {
     let errorCounter = 0;
     let checkNode = (node) => {
@@ -49,7 +58,7 @@ const getColumnAt = (element, x, y, { style = "bar" } = {}) => {
 
     while (walker.nextNode()) {
         const node = walker.currentNode;
-        if (node.parentNode.matches("mjx-container *, .IM, .IM *")) continue;
+        if (node.parentNode.matches("mjx-container *, .IM, .IM *, .REF")) continue;
         const text = node.nodeValue;
 
         let prevX;
@@ -87,7 +96,7 @@ const getLineBreaks = (line, nodes) => {
         nodes = [];
         while (walker.nextNode()) {
             let textNode = walker.currentNode;
-            if (textNode.parentNode.matches("mjx-container *, .IM, .IM *")) continue;
+            if (textNode.parentNode.matches("mjx-container *, .IM, .IM *, .REF")) continue;
             nodes.push(textNode);
         }
     }
@@ -141,7 +150,7 @@ const nodeAt = (pos) => { // takes in only a pos, so always stays before endChar
     nodes = [];
     while (walker.nextNode()) {
         let textNode = walker.currentNode;
-        if (textNode.parentNode.matches("mjx-container *, .IM, .IM *")) continue;
+        if (textNode.parentNode.matches("mjx-container *, .IM, .IM *, .REF")) continue;
         nodes.push(textNode);
     }
 
@@ -161,7 +170,7 @@ const nodeInLineAtColumn = (line, column) => { // takes in a line and a column, 
     nodes = [];
     while (walker.nextNode()) {
         let textNode = walker.currentNode;
-        if (textNode.parentNode.matches("mjx-container *, .IM, .IM *")) continue;
+        if (textNode.parentNode.matches("mjx-container *, .IM, .IM *, .REF")) continue;
         nodes.push(textNode);
     }
 
@@ -185,7 +194,7 @@ const findXInVisualLine = (x, nodes, from, to) => { // TODO: check for edge case
     let rects = [];
     for (let rect of Rects) if (rect.width !== 0) rects.push(rect);
     if (rects.length && rects[0].left > x) return min;
-    if (rects.at(-1).right < x) return max - 1;
+    if (rects.length && rects.at(-1).right < x) return max - 1;
     let lastUpdate = false;
     while (max - min > 1 && !lastUpdate) {
         if (max - min <= 1) lastUpdate = true;
@@ -215,7 +224,7 @@ const findXIndicesInLine = (x, line) => { // works even when height: 0; transfor
     const nodes = [];
     while (walker.nextNode()) {
         let textNode = walker.currentNode;
-        if (textNode.parentNode.matches("mjx-container *, .IM, .IM *")) continue;
+        if (textNode.parentNode.matches("mjx-container *, .IM, .IM *, .REF")) continue;
         nodes.push(textNode);
     }
 
@@ -260,6 +269,7 @@ const exportFile = (editor = window.editor) => {
         if (line.tabs) myLine.tabs = line.tabs;
         if (decos.length) myLine.decos = decos;
         if (marks.length) myLine.marks = marks;
+        if (line.isLabelled) myLine.label = line.label;
 
         content.push(myLine);
     }
@@ -518,6 +528,12 @@ const exportToMD = async (editor = window.editor, {
     content.push(`date: ${date}
 ---`);
 
+    let referenced = new Set();
+    for (let i = from; i < to; i++) {
+        let line = editor.doc.line(i), text = line.text;
+        line.marks.filter(e => e.role == "ref").forEach(e => referenced.add(text.slice(e.start.column, e.end.column)));
+    }
+
     for (let i = from; i < to; i++) {
         let line = editor.doc.line(i), text = line.text;
         if (text.trim() == "") {
@@ -538,22 +554,30 @@ const exportToMD = async (editor = window.editor, {
             italic: ["*", "*"],
             bold: ["**", "**"],
             underline: ["<u>", "</u>"],
+            ref: ["@", ""],
         }
         let marks = line.marks.sort((a, b) => a.from.index - b.from.index).map(e => [e.start.column, e.end.column, e.role]);
         if (decos.has("math")) marks = [];
         let offset = 0;
         for (let mark of marks) {
-            if (markSigns[mark[2]] == undefined) continue;
+            let signs = markSigns[mark[2]];
+            if (signs == undefined) continue;
             if (mark[0] == mark[1]) continue;
+            let [signLeft, signRight] = signs;
+            if (mark[2] == "ref") {
+                let referencedLine = editor.doc.Lines.find(e => e.label == text.slice(mark[0] + offset, mark[1] + offset))
+                if (referencedLine == undefined) continue;
+                signLeft = `@${referencedLine.labelType}:`;
+            }
             text = text.slice(0, mark[0] + offset)
-                + markSigns[mark[2]][0]
+                + signLeft
                 + text.slice(mark[0] + offset, mark[1] + offset)
-                + markSigns[mark[2]][1]
+                + signRight
                 + text.slice(mark[1] + offset);
-            offset += markSigns[mark[2]][0].length + markSigns[mark[2]][1].length;
+            offset += signLeft.length + signRight.length;
         }
 
-        if (decos.has("math") && text.trim() !== "") text = "$$" + text + "$$";
+        if (decos.has("math") && text.trim() !== "") text = `$$${text}$$` + (line.isLabelled && referenced.has(line.label) ? ` {#${line.labelType}:${line.label}}` : "");
         let lastLine = content.at(-1);
         if (decos.has("h1")) text = "# " + text;
         // else if (decos.has("small")) text = "<small>" + text + "</small>";
@@ -566,7 +590,14 @@ const exportToMD = async (editor = window.editor, {
         else if (decos.has("subtitle")) text = "\\begin{subtitle}" + text + "\\end{subtitle}";
         else if (decos.has("link")) {
             let url = encodeURIComponent(getUrl(line.text.trim()).href);
-            text = "![](" + (Environment.url + `proxy-image?url=${url}`) + "){width=70%}";
+            let description = line.text.trim().split(" ").slice(1).join(" ").trim();
+            if (!description && line.isLabelled && referenced.has(line.label)) description = "Figure";
+
+            text = `![${description}](${Environment.url}proxy-image?url=${url}){${line.isLabelled && referenced.has(line.label)
+                ? `#${line.labelType}:${line.label} `
+                : ""
+                }width=70%}`;
+            // text = "![](" + (Environment.url + `proxy-image?url=${url}`) + "){width=70%}";
             insertEmptyLineInFront = true;
             text += "\n";
         }
@@ -577,8 +608,9 @@ const exportToMD = async (editor = window.editor, {
         // for (let j = 0; j < editor.doc.line(i).tabs.full || 0; j++) text = "\t" + text;
 
         if (text[0] == "#") insertEmptyLineInFront = true;
-        for (let j = 0; j < line.tabs.full || 0; j++) text = "\t" + text;
         if (!decos.has("math")) insertEmptyLineInFront = true // TODO: experimental
+        if (text[0] == "|" && text.trim()[text.trim().length - 1] == "|") insertEmptyLineInFront = false;
+        for (let j = 0; j < line.tabs.full || 0; j++) text = "\t" + text;
         if (insertEmptyLineInFront && lastLine.trim() != "") text = "\n" + text;
 
         content.push(text);
@@ -594,6 +626,7 @@ const exportToMD = async (editor = window.editor, {
     content = content.replaceAll("↦", " $\\mapsto$ ");
     content = content.replaceAll("↤", " $\\mapsfrom$ ");
 
+    console.log("markdown: \n", content);
     return content;
 }
 window.exportToMD = exportToMD;
@@ -621,7 +654,7 @@ const saveState = () => {
 }
 
 const getUrl = (link) => {
-    let url = new URL(link, Environment.url);
+    let url = new URL(link.trim().split(" ")[0], Environment.url);
     if (Environment.url.includes(url.origin) && url.pathname.includes("view/")) url.attachmentUrl = url.pathname.split("/").at(-1);
     return url;
 }
@@ -771,7 +804,7 @@ let exportToPdf = async (editor = window.editor, options = {}) => {
 
     const response = await window.state.sendRequest("compile", {
         method: "POST",
-        body: JSON.stringify({ id: editor.fileId, markdown }),
+        body: JSON.stringify({ id: editor.fileId, markdown, preamble: options.preamble }),
         headers: { "Content-Type": "application/json" },
     });
 
@@ -789,6 +822,7 @@ let exportToPdf = async (editor = window.editor, options = {}) => {
 
 export {
     nodeSizes,
+    generateUniqueLabel,
     checkTreeStructure,
     getColumnAt,
     findXIndicesInLine,

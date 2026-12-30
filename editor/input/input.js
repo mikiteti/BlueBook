@@ -18,7 +18,7 @@ class Input {
             e.preventDefault(); // no selections
             document.querySelector("#focus").focus();
 
-            if (!e.target.Line && !e.target.mark) {
+            if (!e.target.Line && !e.target.mark || e.target.matches(".REF")) {
                 console.log("not a line, can't handle click");
                 return;
             }
@@ -26,6 +26,7 @@ class Input {
             let index;
             if (e.target.classList.contains("DM")) index = e.target.Line.to;
             else if (e.target.classList.contains("IM")) index = e.target.mark.to.index - 1;
+            else if (e.target.matches("img, iframe")) index = e.target.Line.from + Math.min(e.target.Line.text.length - 1, e.target.Line.text.trim("").split(" ")[0].length + 1);
             else index = e.target.Line.from + getColumnAt(e.target, e.clientX, e.clientY, { style: this.caret.style });
             e.altKey ? this.caret.addCaret(index) : this.caret.updateCarets([index]);
             this.snippets.deleteTabStops();

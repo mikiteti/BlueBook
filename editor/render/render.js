@@ -28,7 +28,27 @@ class Render {
             window.state.setDocumentTitle();
         });
 
-        this.decos = ["underline", "bold", "Bold", "italic", "highlight", "math", "center", "small", "large", "capital", "spin_border", "h1", "h2", "h3", "h4", "h5", "h6", "subtitle", "link"];
+        this.decos = [
+            "underline",
+            "bold",
+            "Bold",
+            "italic",
+            "highlight",
+            "math",
+            "center",
+            "small",
+            "large",
+            "capital",
+            "spin_border",
+            "h1",
+            "h2",
+            "h3",
+            "h4",
+            "h5",
+            "h6",
+            "subtitle",
+            "link"
+        ];
         this.selection = new Selection(editor);
 
         this.renderedLines = new Set();
@@ -273,7 +293,7 @@ class Render {
             editButton.innerHTML = "Edit";
             wrapper.appendChild(editButton);
 
-            let img = await this.createAttachmentElement(line.text.trim());
+            let img = await this.createAttachmentElement(line.text);
 
             wrapper.appendChild(img.element);
             line.element.img = img.element;
@@ -289,7 +309,7 @@ class Render {
         } else {
             if (line.element.img == undefined) return;
 
-            let url = getUrl(line.text.trim());
+            let url = getUrl(line.text);
             if (url.href === line.element.img.src) return;
             line.element.img.src = url.href;
             line.element.imgWrapper.setAttribute("url", url.attachmentUrl);
@@ -350,6 +370,21 @@ class Render {
                 lineWrapper.classList.add("lineWrapper");
                 line.element.appendChild(lineWrapper);
                 afterBullet = lineWrapper;
+            } else if (line.decos.has("link")) {
+                if (line.isLabelled) {
+                    let label = document.createElement("span");
+                    label.classList.add("REF");
+                    let referencedLines = this.editor.doc.Lines.filter(e => e.isLabelled && e.labelType == line.labelType);
+                    let lineIndex = referencedLines.indexOf(line) + 1;
+                    label.innerHTML = { fig: "Figure" }[line.labelType] + " " + lineIndex + " ";
+                    content.appendChild(label);
+                }
+
+                let link = document.createElement("span");
+                link.classList.add("linkWrapper");
+                link.innerHTML = line.text.split(" ")[0] + " ";
+                index += link.innerHTML.length;
+                content.appendChild(link);
             }
 
             for (let mark of line.marks.sort((a, b) => a.start.index - b.start.index)) {
@@ -375,7 +410,6 @@ class Render {
                     if (mark.IM == undefined) mark.IM = document.createElement("span");
                     let IM = mark.IM;
                     IM.classList.add("IM");
-                    mark.IM = IM;
                     IM.mark = mark;
                     IM.source = source;
                     let promise = window.MathJax.tex2svgPromise(source, { display: false });
@@ -387,6 +421,27 @@ class Render {
                         if (!node.matches(".wrapper.editingSource *")) for (let e of node.querySelectorAll("[fill]")) e.setAttribute("fill", currentColor);
                         res();
                     }));
+                } else if (mark.role == "ref") {
+                    let referencedLines = this.editor.doc.Lines.filter(e => e.isLabelled),
+                        referencedLine = referencedLines.find(e => e.label == source);
+                    wrapper.classList.remove("editingSource");
+                    for (let sc of this.editor?.input?.caret?.carets || [])
+                        if (sc.position.index >= mark.start.index + !mark.start.stickLeftOnInsert && sc.position.index <= mark.end.index - !!mark.end.stickLeftOnInsert) {
+                            wrapper.classList.add("editingSource");
+                            break;
+                        }
+                    if (mark.REF == undefined) mark.REF = document.createElement("span");
+                    let REF = mark.REF;
+                    REF.classList.add("REF");
+                    REF.mark = mark;
+                    REF.source = source;
+
+                    if (referencedLine != undefined) {
+                        let lineIndex = referencedLines.filter(e => e.labelType == referencedLine.labelType).indexOf(referencedLine) + 1;
+                        REF.innerHTML = referencedLine.labelType + " " + lineIndex;
+                    }
+
+                    el.after(REF);
                 }
 
                 index = mark.end.index - line.from;
@@ -426,7 +481,7 @@ class Render {
         }
 
         if (caretChanged && !marksChanged && !textChanged) {
-            for (let mark of line.marks.filter(e => e.role === "math" && e.wrapper && !e.deleted)) {
+            for (let mark of line.marks.filter(e => (e.role === "math" || e.role === "ref") && e.wrapper && !e.deleted)) {
                 let wrapper = mark.wrapper;
                 wrapper.classList.remove("editingSource");
                 for (let sc of this.editor?.input?.caret?.carets || [])

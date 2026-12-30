@@ -14,17 +14,21 @@ class Clipboard {
         let line1 = this.editor.doc.lineAt(from), line2 = this.editor.doc.lineAt(to);
         let lines = line1 === line2 ? [line1] : [line1, ...this.editor.doc.linesBetween(line1.number, line2.number), line2];
         let decos = lines.map(e => [...e.decos]);
-        let marks = lines.map(e => e.marks
-            .filter(f => f.from.index >= from && f.to.index <= to)
+        let marks = lines.map(line => line.marks
+            .filter(marks => marks.from.index >= from && marks.to.index <= to)
             .map(f => ({ from: f.from.index - from, to: f.to.index - from, role: f.role }))
         );
 
         return { text, decos, marks };
     }
 
-    copy(from, to, { text, decos = [], marks = [], clipboard } = {}) {
+    copy(from, to, { text, decos, marks, clipboard } = {}) {
         if (from != undefined && to != undefined) this.content = this.parse(from, to);
-        else if (text != undefined) this.content = { text, decos, marks };
+        else if (text != undefined) this.content = {
+            text,
+            decos: decos || Array(text.split("\n").length).fill([]),
+            marks: marks || Array(text.split("\n").length).fill([])
+        };
         else if (clipboard != undefined) this.content = JSON.parse(JSON.stringify(clipboard.content || {}));
 
         if (this.name === "window") {
@@ -83,7 +87,12 @@ class Clipboard {
             line1.deleteMark(line1.marks.find(e => e.from.index <= at && e.to.index >= at));
 
         for (let i = 0; i < lineNum; i++) if (content.marks[i])
-            this.editor.doc.line(line1.number + i).addNewMark(content.marks[i].map(e => ({ from: e.from + at, to: e.to + at, role: e.role })));
+            this.editor.doc.line(line1.number + i).addNewMark(content.marks[i].map(e => ({
+                from: e.from + at,
+                to: e.to + at,
+                role: e.role,
+                stickLeft: ["link", "ref"].includes(e.role) ? [false, true] : undefined, // if mark is supposed to be immutable, keep cursor out of it
+            })));
 
         for (let i = 0; i < lineNum; i++) {
             this.editor.doc.line(line1.number + i).unrenderedChanges.add("caret");
