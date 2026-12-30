@@ -226,7 +226,20 @@ const newCommands = (state) => {
             codename: "file>export>pdf",
             run: async () => {
                 vars.UI.alert("Compiling", "This may take a while");
-                let text = await exportToPdf(vars.editor);
+
+                let export_settings = window.state.files.find(e => e.id === vars.editor.fileId)?.misc?.export_settings || {};
+                if (
+                    export_settings.preamble
+                    && export_settings.preamble !== ".default/preamble"
+                    && window.state.files.find(e => e.name === export_settings.preamble) == undefined
+                ) export_settings.preamble = undefined;
+                if (export_settings.preamble !== ".default/export_settings.preamble") {
+                    export_settings.preamble = window.state.files.find(e => e.name === export_settings.preamble);
+                    export_settings.preamble = await window.state.getFile({ id: export_settings.preamble.id });
+                    export_settings.preamble = export_settings.preamble.content.map(e => e.text).join("\n");
+                } else export_settings.preamble = undefined;
+
+                let text = await exportToPdf(vars.editor, export_settings);
                 if (!text) {
                     vars.UI.alert("Error", "Something went wrong with the export");
                     return;
@@ -238,19 +251,37 @@ const newCommands = (state) => {
             name: "Export selection to Pdf (uses Pandoc)",
             codename: "file>export selection>pdf",
             run: async () => {
+                let export_settings = window.state.files.find(e => e.id === vars.editor.fileId)?.misc?.export_settings || {};
+                if (
+                    export_settings.preamble
+                    && export_settings.preamble !== ".default/preamble"
+                    && window.state.files.find(e => e.name === export_settings.preamble) == undefined
+                ) export_settings.preamble = undefined;
+
                 let prompt = await vars.UI.prompt("What should be on the first page?", "Input the title and the name of author(s) of the document", [
-                    { name: "Title", value: window.state.files.find(e => e.id == vars.editor.fileId)?.name.split("/").at(-1) || vars.editor.fileId },
-                    { name: "Author", value: window.state.user?.name },
+                    {
+                        name: "Title",
+                        value: export_settings.title || window.state.files.find(e => e.id == vars.editor.fileId)?.name.split("/").at(-1) || vars.editor.fileId
+                    },
+                    { name: "Author", value: export_settings.author || window.state.user?.name },
                     { name: "Date", value: new Intl.DateTimeFormat(undefined, { year: "numeric", month: "short", day: "2-digit" }).format(new Date()) },
                     {
                         name: "Preamble", element: "select", options: [
                             ".default/preamble",
                             ...window.state.files.filter(e => !e.deleted && e.name.startsWith(".config/preambles/")).map(e => e.name)
-                        ]
+                        ], value: export_settings.preamble || ".default/preamble",
                     },
                 ]);
                 if (prompt == -1) return;
                 let [title, author, date, preamble] = prompt;
+
+                window.state.sendRequest("note/update", {
+                    method: 'POST',
+                    body: JSON.stringify({ id: vars.editor.fileId, misc: JSON.stringify({ export_settings: { title, author, preamble } }) }),
+                    headers: { "Content-Type": "application/json" }
+                });
+                queueMicrotask(() => { window.state.reload(["files"]); });
+
                 vars.UI.alert("Compiling", "This may take a while");
 
                 let from = vars.editor.input.caret.carets[0].position.line,

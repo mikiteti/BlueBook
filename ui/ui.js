@@ -289,7 +289,7 @@ class UI {
             case "select":
                 innerHTML += `<label for="${field.name}">${field.name}</label>
                 <select>
-                    ${field.options.map(e => `<option value=${e}>${e}</option>`).join("\n")}
+                    ${field.options.map(e => `<option value=${e} ${(field.value && field.value == e) ? "selected" : ""}>${e}</option>`).join("\n")}
                 </select>`
                 break;
         }

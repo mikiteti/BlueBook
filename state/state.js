@@ -123,7 +123,7 @@ class State {
             return -1;
         } else if (res.status >= 400) {
             let text = await res.text();
-            console.log(text);
+            console.error(text);
             this.UI.alert("Error", text);
             return -1;
         }
