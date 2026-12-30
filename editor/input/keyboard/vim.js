@@ -1,7 +1,5 @@
 import { findXIndicesInLine } from "../../assets.js";
 import { Position } from "../../doc/classes.js";
-import newClipboard from "../../doc/clipboard.js";
-import newSnippets from "../snippets/snippets.js";
 
 const createCommandSet = editor => {
     let parsePosition = pos => {
@@ -13,7 +11,7 @@ const createCommandSet = editor => {
         snippets = editor.input.snippets,
         history = editor.doc.history;
     const keyChars = "ABCDEFGHIJKLMNOPQRSTUVWXYZáéíóöőúüűzabcdefghijklmnopqrstuvwxyzÁÉÍÓÖŐÚÜŰ1234567890_";
-    const blank = " ";
+    const blank = " 	";
     let lastInlineFind;
     const registers = window.state.registers;
     const caretStyles = {
