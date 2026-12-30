@@ -38,14 +38,15 @@ const checkSpeed = (N = 100000) => {
     let abc = "ABCDEFGHIJKLMNOPQRSTUVWXYZáéíóöőúüűzabcdefghijklmnopqrstuvwxyzÁÉÍÓÖŐÚÜŰ 1234567890!@#$%^&*()-=_+[]\\{}|;':.".split("").concat(Array(10).fill("\n"));
     console.time();
     for (let i = 0; i < N; i++) {
-        window.doc.change.insert(abc[Math.floor(Math.random() * abc.length)], Math.floor(Math.random() * window.doc.chars));
+        window.doc.change.insert(abc[Math.floor(Math.random() * abc.length)], Math.floor(Math.random() * window.doc.chars), { noCallback: true });
     }
     console.log(`Time for ${N} Doc edits:`);
     console.timeEnd();
     console.time();
-    for (let line of window.doc.Lines) {
-        window.render.renderLine(line);
-    }
+    // for (let line of window.doc.Lines) {
+    //     window.render.renderLine(line);
+    // }
+    window.doc.change.runCallbacks();
     console.log(`Time for ${window.doc.lines} renders:`);
     console.timeEnd();
 }
