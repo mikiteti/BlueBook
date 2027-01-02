@@ -636,6 +636,7 @@ class Line {
         if (!this.isLabelled) return;
         if (this.decos.has("link")) return "fig";
         if (this.decos.has("math")) return "eq";
+        if (this.decos.has("reference")) return "ref";
     }
 }
 

@@ -476,6 +476,13 @@ const newCommands = (state) => {
             hotkey: ["M+v", "M+S+v"],
         },
         {
+            name: "Toggle reference",
+            codename: "reference",
+            run: () => {
+                toggleDeco("reference");
+            }
+        },
+        {
             name: "Increase indent Level",
             codename: "edit>indent",
             run: () => {

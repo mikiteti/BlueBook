@@ -103,7 +103,7 @@ class UI {
         });
 
         document.addEventListener("contextmenu", e => {
-            if (e.target.matches(".textarea img, .textarea iframe, .textarea .DM")) {
+            if (e.target.matches(".textarea img, .textarea iframe, .textarea .DM, .textarea .reference")) {
                 e.preventDefault();
                 let el = e.target;
                 // while (!el.matches("img, iframe, .DM")) el = el.parentElement;

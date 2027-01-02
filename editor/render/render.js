@@ -47,7 +47,8 @@ class Render {
             "h5",
             "h6",
             "subtitle",
-            "link"
+            "link",
+            "reference",
         ];
         this.selection = new Selection(editor);
 
