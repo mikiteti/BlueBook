@@ -233,7 +233,6 @@ const newCommands = (state) => {
                     && export_settings.preamble !== ".default/preamble"
                     && window.state.files.find(e => e.name === export_settings.preamble) == undefined
                 ) export_settings.preamble = undefined;
-
                 if (export_settings.preamble && export_settings.preamble !== ".default/export_settings.preamble") {
                     export_settings.preamble = window.state.files.find(e => e.name === export_settings.preamble);
                     export_settings.preamble = await window.state.getFile({ id: export_settings.preamble.id });
