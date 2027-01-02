@@ -570,7 +570,12 @@ const exportToMD = async (editor = window.editor, {
             if (mark[2] == "ref") {
                 let referencedLine = editor.doc.Lines.find(e => e.label == text.slice(mark[0] + offset, mark[1] + offset))
                 if (referencedLine == undefined) continue;
-                signLeft = `@${referencedLine.labelType}:`;
+                if (["fig", "eq"].includes(referencedLine.labelType)) {
+                    signLeft = `@${referencedLine.labelType}:`;
+                } else {
+                    signLeft = `[[${referencedLine.sameTypeLabelsBefore + 1}]](#`;
+                    signRight = ")";
+                }
             }
             text = text.slice(0, mark[0] + offset)
                 + signLeft
@@ -581,6 +586,7 @@ const exportToMD = async (editor = window.editor, {
         }
 
         if (decos.has("math") && text.trim() !== "") text = `$$${text}$$` + (line.isLabelled && referenced.has(line.label) ? ` {#${line.labelType}:${line.label}}` : "");
+        else if (decos.has("reference")) text = `<span id="${line.label}">${line.sameTypeLabelsBefore + 1}</span > ` + text;
         let lastLine = content.at(-1);
         if (decos.has("h1")) text = "# " + text;
         // else if (decos.has("small")) text = "<small>" + text + "</small>";
