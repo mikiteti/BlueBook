@@ -586,7 +586,7 @@ const exportToMD = async (editor = window.editor, {
         }
 
         if (decos.has("math") && text.trim() !== "") text = `$$${text}$$` + (line.isLabelled && referenced.has(line.label) ? ` {#${line.labelType}:${line.label}}` : "");
-        else if (decos.has("reference")) text = `${line.sameTypeLabelsBefore + 1}. <a id="${line.label}"></a>` + text;
+        else if (decos.has("reference")) text = `${line.sameTypeLabelsBefore + 1}. <span id="${line.label}"></span>` + text;
         let lastLine = content.at(-1);
         if (decos.has("h1")) text = "# " + text;
         // else if (decos.has("small")) text = "<small>" + text + "</small>";
