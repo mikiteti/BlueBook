@@ -84,8 +84,8 @@ class Render {
         let notInDOMBefore = !line.element?.isConnected;
 
         const placeWidgets = () => {
-            if (lineElement.imgWrapper) lineElement.after(lineElement.imgWrapper);
-            if (lineElement.DM) lineElement.after(lineElement.DM);
+            if (lineElement.imgWrapper) lineElement.prepend(lineElement.imgWrapper);
+            if (lineElement.DM) lineElement.appendChild(lineElement.DM);
         }
 
         let lineElement = line.element || this.createLineElement(line);
@@ -95,21 +95,6 @@ class Render {
             previousLine = previousLine.previousSibling;
         }
         if (previousLine) {
-            let DM = previousLine.element.DM, imgWrapper = previousLine.element.imgWrapper;
-            if (!document.contains(DM)) DM = undefined;
-            if (!document.contains(imgWrapper)) imgWrapper = undefined;
-
-            if (DM && (imgWrapper == undefined || imgWrapper.compareDocumentPosition(DM) == Node.DOCUMENT_POSITION_FOLLOWING)) {
-                DM.after(lineElement);
-                placeWidgets();
-                return notInDOMBefore;
-            }
-            if (imgWrapper) {
-                imgWrapper.after(lineElement);
-                placeWidgets();
-                return notInDOMBefore;
-            }
-
             previousLine.element.after(lineElement);
             placeWidgets();
             return notInDOMBefore;
@@ -146,9 +131,9 @@ class Render {
     renderAll(scrollY = this.editorElement.scrollTop) {
         const doc = this.editor.doc;
 
-        let firstRenderedLine = [...this.renderedLines].reduce((a, b) => a.number < b.number ? a : b, 0);
-        let initialOffset = firstRenderedLine.verticalOffset, initialScrollTop = this.editorElement.scrollTop;
-        let firstLine = doc.lineAtHeight(scrollY - getViewportMargins());
+        let firstRenderedLine = [...this.renderedLines].reduce((a, b) => a.number < b.number ? a : b, { number: Infinity }),
+            initialOffset = firstRenderedLine.verticalOffset,
+            firstLine = doc.lineAtHeight(scrollY - getViewportMargins());
 
         for (let line of this.renderedLines) if (!isLineInViewport(line, scrollY)) this.unrenderLine(line);
         this.editor.elements.spacer.setAttribute("height", firstLine.verticalOffset);
@@ -161,9 +146,7 @@ class Render {
             let line = doc.line(i);
             if (!this.renderedLines.has(line)) {
                 let promise = this.renderLine(line, { scrollY });
-                if (promise !== undefined) {
-                    promises.push(promise);
-                }
+                if (promise !== undefined) promises.push(promise);
             }
 
             i++;
@@ -171,16 +154,8 @@ class Render {
         this.viewport = { from: firstLine.number, to: i - 1 };
         // console.log("rendered all", this.viewport);
 
-        requestAnimationFrame(() => this.renderInfo());
+        requestAnimationFrame(() => { this.renderInfo(); });
 
-        // promises.forEach(p => {
-        //     p.then(() => {
-        //         let delta = firstRenderedLine.verticalOffset - initialOffset;
-        //         requestAnimationFrame(() => {
-        //             this.editorElement.scrollTo({ top: delta + initialScrollTop, behavior: "" });
-        //         });
-        //     })
-        // });
         window.scrollAdjustmentPromise = new Promise(async res => {
             await Promise.all(promises);
             window.renderPromises = undefined;
@@ -194,18 +169,6 @@ class Render {
                 requestAnimationFrame(res);
             });
         });
-        // Promise.all(promises).then(() => {
-        //     console.log("rendering done");
-        //     window.renderPromises = undefined;
-        //     let delta = firstRenderedLine.verticalOffset - initialOffset;
-        //     window.scrollAdjustmentPromise = new Promise(res => {
-        //         queueMicrotask(() => {
-        //             if (delta) this.editorElement.scrollBy(0, delta, { behavior: "auto" });
-        //             console.log("tiny render scrolling");
-        //             requestAnimationFrame(res);
-        //         });
-        //     });
-        // });
 
         window.renderPromises = promises;
         return promises;
@@ -217,9 +180,7 @@ class Render {
         if (!line.decos.has("math") || line.deleted) {
             if (!line.element?.DM) return;
             line.element.DM.remove();
-            // queueMicrotask(_ => { // experimentally commented
             line.element.DM = undefined;
-            // });
 
             return;
         }
@@ -232,7 +193,7 @@ class Render {
             DM.classList.add("DM");
             DM.source = line.text;
             DM.onscroll = () => { window.state.touchStart = undefined; };
-            line.element.after(DM);
+            line.element.appendChild(DM);
 
             return window.MathJax._.mathjax.mathjax.handleRetriesFor(async () => { // fantastic! the right solution.
                 DM.replaceChildren(window.MathJax.tex2svg(line.text, { display: true }));
@@ -302,7 +263,7 @@ class Render {
             img.element.element = line.element;
 
             wrapper.setAttribute("url", img.external ? undefined : img.url.attachmentUrl);
-            line.element.after(wrapper);
+            line.element.prepend(wrapper);
 
             return new Promise(res => {
                 img.element.addEventListener("load", res);
@@ -375,9 +336,9 @@ class Render {
                 if (line.isLabelled) {
                     let label = document.createElement("span");
                     label.classList.add("REF");
-                    let referencedLines = this.editor.doc.Lines.filter(e => e.isLabelled && e.labelType == line.labelType);
-                    let lineIndex = referencedLines.indexOf(line) + 1;
-                    label.innerHTML = { fig: "Figure" }[line.labelType] + " " + lineIndex + " ";
+                    // let referencedLines = this.editor.doc.Lines.filter(e => e.isLabelled && e.labelType == line.labelType);
+                    // let lineIndex = referencedLines.indexOf(line) + 1;
+                    label.innerHTML = { fig: "Figure" }[line.labelType] + " " + (line.figuresBefore + 1) + " ";
                     content.appendChild(label);
                 }
 
@@ -438,8 +399,8 @@ class Render {
                     REF.source = source;
 
                     if (referencedLine != undefined) {
-                        let lineIndex = referencedLines.filter(e => e.labelType == referencedLine.labelType).indexOf(referencedLine) + 1;
-                        REF.innerHTML = referencedLine.labelType + " " + lineIndex;
+                        // let lineIndex = referencedLines.filter(e => e.labelType == referencedLine.labelType).indexOf(referencedLine) + 1;
+                        REF.innerHTML = referencedLine.labelType + " " + (referencedLine.figuresBefore + 1);
                     }
 
                     el.after(REF);

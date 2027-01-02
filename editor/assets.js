@@ -5,6 +5,8 @@ const nodeSizes = {
     node: { min: 16, initial: 32, max: 64 },
 };
 
+const treeWalkerIgnore = "mjx-container *, .IM, .IM *, .REF, .editButton";
+
 const generateUniqueLabel = (length = 10) => {
     const abc = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
 
@@ -59,7 +61,7 @@ const getColumnAt = (element, x, y, { style = "bar" } = {}) => {
 
     while (walker.nextNode()) {
         const node = walker.currentNode;
-        if (node.parentNode.matches("mjx-container *, .IM, .IM *, .REF")) continue;
+        if (node.parentNode.matches(treeWalkerIgnore)) continue;
         const text = node.nodeValue;
 
         let prevX;
@@ -97,7 +99,7 @@ const getLineBreaks = (line, nodes) => {
         nodes = [];
         while (walker.nextNode()) {
             let textNode = walker.currentNode;
-            if (textNode.parentNode.matches("mjx-container *, .IM, .IM *, .REF")) continue;
+            if (textNode.parentNode.matches(treeWalkerIgnore)) continue;
             nodes.push(textNode);
         }
     }
@@ -151,7 +153,7 @@ const nodeAt = (pos) => { // takes in only a pos, so always stays before endChar
     nodes = [];
     while (walker.nextNode()) {
         let textNode = walker.currentNode;
-        if (textNode.parentNode.matches("mjx-container *, .IM, .IM *, .REF")) continue;
+        if (textNode.parentNode.matches(treeWalkerIgnore)) continue;
         nodes.push(textNode);
     }
 
@@ -171,7 +173,7 @@ const nodeInLineAtColumn = (line, column) => { // takes in a line and a column, 
     nodes = [];
     while (walker.nextNode()) {
         let textNode = walker.currentNode;
-        if (textNode.parentNode.matches("mjx-container *, .IM, .IM *, .REF")) continue;
+        if (textNode.parentNode.matches(treeWalkerIgnore)) continue;
         nodes.push(textNode);
     }
 
@@ -225,7 +227,7 @@ const findXIndicesInLine = (x, line) => { // works even when height: 0; transfor
     const nodes = [];
     while (walker.nextNode()) {
         let textNode = walker.currentNode;
-        if (textNode.parentNode.matches("mjx-container *, .IM, .IM *, .REF")) continue;
+        if (textNode.parentNode.matches(treeWalkerIgnore)) continue;
         nodes.push(textNode);
     }
 
@@ -661,14 +663,17 @@ const getUrl = (link) => {
 }
 
 const estimateHeight = (line) => {
-    return 35;
+    let estimate = 35;
+    if (line.decos.has("link")) estimate += 450;
+    if (line.decos.has("math")) estimate += 30;
+    return estimate;
 }
 
 const measureHeight = (line) => {
     if (!line.isRendered || !line.element?.isConnected) return estimateHeight(line);
     let height = line.element.getBoundingClientRect().height;
-    if (line.element.DM?.isConnected) height += line.element.DM.getBoundingClientRect().height;
-    if (line.element.imgWrapper?.isConnected) height += line.element.imgWrapper.getBoundingClientRect().height;
+    // if (line.element.DM?.isConnected) height += line.element.DM.getBoundingClientRect().height;
+    // if (line.element.imgWrapper?.isConnected) height += line.element.imgWrapper.getBoundingClientRect().height;
     return height;
 }
 
@@ -823,6 +828,7 @@ let exportToPdf = async (editor = window.editor, options = {}) => {
 
 export {
     nodeSizes,
+    treeWalkerIgnore,
     generateUniqueLabel,
     checkTreeStructure,
     getColumnAt,
