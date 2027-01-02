@@ -169,6 +169,18 @@ defineSmartProperties(Node, {
         return figs;
     },
 
+    equations: function(obj) {
+        let eqs = 0;
+        for (let child of obj.children) eqs += child.equations;
+        return eqs;
+    },
+
+    references: function(obj) {
+        let refs = 0;
+        for (let child of obj.children) refs += child.references;
+        return refs;
+    },
+
     text: function(obj) {
         return obj.children.map(e => e.text).join("\n");
     },
@@ -449,22 +461,34 @@ class Line {
         return 0 + this.decos.has("link");
     }
 
-    get figuresBefore() {
+    get equations() {
+        return 0 + this.decos.has("math");
+    }
+
+    get references() {
+        return 0 + this.decos.has("reference");
+    }
+
+    get referencesBefore() {
+        return Math.floor(10 * Math.random());
+    }
+
+    get sameTypeLabelsBefore() {
         if (this.deleted || !this.parent) return;
 
-        let figs = 0;
+        let counter = 0, type = { fig: "figures", eq: "equations", ref: "references" }[this.labelType];
 
         let currentNode = this;
         while (currentNode.parent) {
             for (let sibling of currentNode.parent.children) {
                 if (sibling == currentNode) break;
-                figs += sibling.figures;
+                counter += sibling[type];
             }
 
             currentNode = currentNode.parent;
         }
 
-        return figs;
+        return counter;
     }
 
     assignElement(element) {

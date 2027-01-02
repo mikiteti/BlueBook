@@ -332,13 +332,16 @@ class Render {
                 lineWrapper.classList.add("lineWrapper");
                 line.element.appendChild(lineWrapper);
                 afterBullet = lineWrapper;
-            } else if (line.decos.has("link")) {
-                if (line.isLabelled) {
+            } else if (line.decos.has("link") || line.decos.has("reference")) {
+                let deco = line.decos.has("link") ? "link" : "reference";
+
+                if (line.isLabelled || deco == "reference") {
                     let label = document.createElement("span");
                     label.classList.add("REF");
                     // let referencedLines = this.editor.doc.Lines.filter(e => e.isLabelled && e.labelType == line.labelType);
                     // let lineIndex = referencedLines.indexOf(line) + 1;
-                    label.innerHTML = { fig: "Figure" }[line.labelType] + " " + (line.figuresBefore + 1) + " ";
+                    label.innerHTML = { fig: "Figure ", ref: "" }[line.labelType]
+                        + (line.sameTypeLabelsBefore + 1) + " ";
                     content.appendChild(label);
                 }
 
@@ -399,8 +402,18 @@ class Render {
                     REF.source = source;
 
                     if (referencedLine != undefined) {
-                        // let lineIndex = referencedLines.filter(e => e.labelType == referencedLine.labelType).indexOf(referencedLine) + 1;
-                        REF.innerHTML = referencedLine.labelType + " " + (referencedLine.figuresBefore + 1);
+                        let counter = referencedLine.sameTypeLabelsBefore + 1;
+                        switch (referencedLine.labelType) {
+                            case "fig":
+                                REF.innerHTML = "fig " + counter;
+                                break;
+                            case "eq":
+                                REF.innerHTML = "eq " + counter;
+                                break;
+                            case "ref":
+                                REF.innerHTML = "[" + counter + "]";
+                                break;
+                        }
                     }
 
                     el.after(REF);

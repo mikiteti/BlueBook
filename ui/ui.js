@@ -56,7 +56,9 @@ class UI {
             if (e.target.matches(".textarea p .REF")) {
                 let line = this.state.editor.doc.Lines.find(line => line.label == e.target.source);
                 if (line == undefined) return;
-                this.state.editor.input.caret.updateCarets([line.from + Math.min(line.text.length, line.text.trim("").split(" ")[0].length + 1)]);
+                let column = 0;
+                if (line.labelType == "fig") column = Math.min(line.text.length, line.text.trim("").split(" ")[0].length + 1);
+                this.state.editor.input.caret.updateCarets([line.from + column]);
                 return
             }
 
