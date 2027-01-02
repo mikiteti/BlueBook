@@ -163,6 +163,12 @@ defineSmartProperties(Node, {
         return words;
     },
 
+    figures: function(obj) {
+        let figs = 0;
+        for (let child of obj.children) figs += child.figures;
+        return figs;
+    },
+
     text: function(obj) {
         return obj.children.map(e => e.text).join("\n");
     },
@@ -437,6 +443,28 @@ class Line {
         }
 
         return line;
+    }
+
+    get figures() {
+        return 0 + this.decos.has("link");
+    }
+
+    get figuresBefore() {
+        if (this.deleted || !this.parent) return;
+
+        let figs = 0;
+
+        let currentNode = this;
+        while (currentNode.parent) {
+            for (let sibling of currentNode.parent.children) {
+                if (sibling == currentNode) break;
+                figs += sibling.figures;
+            }
+
+            currentNode = currentNode.parent;
+        }
+
+        return figs;
     }
 
     assignElement(element) {

@@ -331,7 +331,7 @@ html.relNumbers .textarea p.math::before {
     border-top-left-radius: 10px;
 }
 
-.textarea p * {
+.textarea p *:not(.DM, .imgWrapper, .DM *, .imgWrapper *) {
     pointer-events: none;
     color: inherit;
     font-weight: inherit;
